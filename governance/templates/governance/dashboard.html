@@ -1,0 +1,358 @@
+{% extends "governance/base.html" %}
+{% block title %}Dashboard &bull; CivicTrust XAI Governance{% endblock %}
+{% block eyebrow_title %}{{ role_label }} &bull; Workspace{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Multi-Tier Citizen &amp; Governance Pipeline</span>
+    <h1>Welcome, {{ request.user.first_name|default:request.user.username }}.</h1>
+    <p>
+      {% if role == "public" %}
+        Submit your records department-by-department. After District Officer (Fog) department approval, apply for respective eligible loans, schemes, funds, or contracts, download your XAI PDF reports, and raise two-tier edit requests.
+      {% elif role == "district_officer" %}
+        Approve or reject Edge users and department submissions, review Edge edit requests, and run OpenRouter XAI to issue detailed encrypted PDF reports to Public &amp; State Officer.
+      {% else %}
+        Search applications, batch-process multiple loans/requests, approve Fog users &amp; two-tier edit requests, configure Approve/Pending/Reject score ranges, and follow or update Standalone XAI decisions.
+      {% endif %}
+    </p>
+  </div>
+  <div class="heading-chip">
+    <span class="status-dot"></span>
+    <strong>{{ role_label }}</strong>
+  </div>
+</section>
+
+<!-- Metrics -->
+<section class="metric-grid">
+  <article class="metric-card metric-blue">
+    <span class="metric-label">Applications</span>
+    <strong>{{ total_apps_count }}</strong>
+    <small>Loans, Schemes, Funds &amp; Contracts</small>
+  </article>
+  {% if role == "public" %}
+    <article class="metric-card metric-mint">
+      <span class="metric-label">Fog-Approved Departments</span>
+      <strong>{{ eligibility.approved_count }} / {{ eligibility.total_departments }}</strong>
+      <small>{{ eligibility.eligible_categories|length }} loan/scheme categories unlocked</small>
+    </article>
+  {% elif role == "district_officer" %}
+    <article class="metric-card metric-peach">
+      <span class="metric-label">Pending Dept / Edit / Edge Users</span>
+      <strong>{{ pending_dept_count }} / {{ pending_fog_edits|length }} / {{ pending_edge_users }}</strong>
+      <small>Dept approvals &bull; Edits &bull; Edge users</small>
+    </article>
+  {% else %}
+    <article class="metric-card metric-peach">
+      <span class="metric-label">Cloud Edits / Fog Users Pending</span>
+      <strong>{{ pending_cloud_edits|length }} / {{ pending_fog_users }}</strong>
+      <small>2-tier edit approvals &bull; Fog approvals</small>
+    </article>
+  {% endif %}
+  <article class="metric-card metric-mint">
+    <span class="metric-label">Verified XAI PDF Reports</span>
+    <strong>{{ reports_sent_count }}</strong>
+    <small>Available after Fog / Cloud review</small>
+  </article>
+  {% if role != "public" %}
+    <article class="metric-card metric-lilac">
+      <span class="metric-label">{% if role == "district_officer" %}Edge Pinata Transactions{% else %}Fog Pinata Transactions{% endif %}</span>
+      <strong>{{ confirmed_count }}</strong>
+      <small>{{ transaction_scope_label }}</small>
+    </article>
+  {% endif %}
+</section>
+
+<!-- Role Quick Actions -->
+<section style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap;">
+  {% if role == "public" %}
+    <a class="button button-primary" href="{% url 'citizen-dossier' %}">
+      1. Enter Details Per Department ({{ eligibility.approved_count }}/{{ eligibility.total_departments }} Approved) &rarr;
+    </a>
+    <a class="button button-quiet" href="{% url 'apply-service' %}">
+      2. Apply for Eligible Loans / Schemes ({{ eligibility.eligible_categories|length }} Unlocked) &rarr;
+    </a>
+    {% if citizen_report %}
+      <a class="button button-primary" style="background:#059669;" href="{% url 'download-citizen-report-pdf' citizen_report_uid|default:request.user.pk citizen_report.revision %}">
+        Download Overall Edge-User XAI PDF (Avg: {{ citizen_report.average_score }}/100) &darr;
+      </a>
+    {% endif %}
+  {% elif role == "district_officer" %}
+    <a class="button button-primary" href="{% url 'fog-departments' %}">
+      Review Citizen Department Submissions &amp; Edits ({{ pending_dept_count }}) &rarr;
+    </a>
+    <a class="button button-quiet" href="{% url 'fog-users' %}">
+      Approve / Remove Edge Users ({{ pending_edge_users }} Pending) &rarr;
+    </a>
+  {% else %}
+    <a class="button button-primary" href="{% url 'state-margins' %}">
+      Configure Approve / Pending / Reject Score Ranges &rarr;
+    </a>
+    <a class="button button-quiet" href="{% url 'team' %}">
+      Approve / Remove Fog Users ({{ pending_fog_users }} Pending) &rarr;
+    </a>
+    <a class="button button-quiet" href="{% url 'benchmark-run' %}">
+      ChaCha20 vs. Trivium PQC Benchmark &rarr;
+    </a>
+    <a class="button button-quiet" href="{% url 'cloud-export-csv' %}?{{ request.GET.urlencode }}">
+      Export Filtered CSV &darr;
+    </a>
+  {% endif %}
+</section>
+
+{% if role == "public" and deleted_apps %}
+<section style="background:#fef2f2; border:1.5px solid #ef4444; border-radius:14px; padding:16px 20px; margin-top:22px;">
+  <span class="eyebrow" style="color:#b91c1c;">Cloud Deletion Notice</span>
+  <h2 style="margin:4px 0 10px; font-size:16px; color:#991b1b;">Applications Deleted by Cloud (State Officer)</h2>
+  <div style="display:grid; gap:8px;">
+    {% for d_app in deleted_apps %}
+      <div style="background:#ffffff; border:1px solid #fecaca; border-radius:10px; padding:10px 14px; font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <strong style="color:#b91c1c;">{{ d_app.application_id }} &bull; {{ d_app.application_category }} ({{ d_app.scheme_or_purpose }})</strong>
+          <div style="color:#7f1d1d; margin-top:2px;">
+            <strong>The application has been deleted by Cloud.</strong>
+            {% if d_app.delete_reason %} Reason: {{ d_app.delete_reason }}{% endif %}
+            ({{ d_app.deleted_at|slice:":19" }})
+          </div>
+        </div>
+        <a class="button button-quiet button-small" href="{% url 'application-detail' d_app.application_id %}">View Notice &rarr;</a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Cloud Layer: Pending Two-Tier Edit Approvals (Fog Approved, Awaiting Cloud) -->
+{% if role == "state_officer" and pending_cloud_edits %}
+<section style="background:#faf5ff; border:1.5px solid #c084fc; border-radius:14px; padding:18px 22px; margin-top:24px;">
+  <span class="eyebrow" style="color:#7c3aed;">Two-Tier Edit Approval &bull; Step 2 (Cloud Approval)</span>
+  <h2 style="margin:4px 0 12px; font-size:16px;">Fog-Approved Edit Requests Awaiting State Officer Approval ({{ pending_cloud_edits|length }})</h2>
+  <form method="post" action="{% url 'cloud-batch' %}">
+    {% csrf_token %}
+    <input type="hidden" name="batch_type" value="edits">
+    <div style="display:grid; gap:8px; margin-bottom:12px;">
+      {% for edit in pending_cloud_edits %}
+        <label style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #e9d5ff; border-radius:10px; padding:10px 14px; font-size:12px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <input type="checkbox" name="edit_ids" value="{{ edit.edit_id }}">
+            <div>
+              <strong>{{ edit.edit_id }} &bull; App {{ edit.application_id }} &bull; {{ edit.applicant_name }}</strong>
+              <div style="color:#475569;">{{ edit.department_name }} &bull; Reason: {{ edit.reason }} &bull; Fog Reviewer: {{ edit.fog_reviewer }}</div>
+              <small style="color:#64748b;">Fields: <code>{{ edit.updated_fields }}</code></small>
+            </div>
+          </div>
+          <a class="text-link" href="{% url 'application-detail' edit.application_id %}">Inspect &rarr;</a>
+        </label>
+      {% endfor %}
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <input type="text" name="batch_notes" placeholder="Cloud edit approval notes" style="padding:7px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; min-width:240px;">
+      <button class="button button-primary button-small" type="submit" name="edit_decision" value="Approve">Batch Approve Selected Edits</button>
+      <button class="button button-quiet button-small" type="submit" name="edit_decision" value="Reject">Batch Reject Selected Edits</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<!-- Cloud Layer: Search & Filter Bar -->
+{% if role == "state_officer" and search_form %}
+<section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 22px; margin-top:26px;">
+  <span class="eyebrow">Cloud Search &amp; Loan Filter</span>
+  <form method="get" style="display:grid; grid-template-columns:2fr 1.2fr 1.2fr .7fr .7fr auto; gap:10px; align-items:end; margin-top:10px;">
+    {% for field in search_form %}
+      <label class="field" style="margin:0;">
+        <span>{{ field.label }}</span>
+        {{ field }}
+      </label>
+    {% endfor %}
+    <div style="display:flex; gap:6px;">
+      <button class="button button-primary button-small" type="submit">Search</button>
+      <a class="button button-quiet button-small" href="{% url 'dashboard' %}">Reset</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<!-- Applications Queue (with Batch Multi-Loan Processing for Cloud) -->
+<div class="section-row" style="margin-top:28px;">
+  <div>
+    <span class="eyebrow">Live Governance Workflow</span>
+    <h2>Citizen Loans, Schemes &amp; XAI Verification Queue</h2>
+  </div>
+  <span class="section-count">{{ applications|length }} Matching Applications</span>
+</div>
+
+{% if role == "state_officer" %}
+<form method="post" action="{% url 'cloud-batch' %}">
+  {% csrf_token %}
+  <input type="hidden" name="batch_type" value="applications">
+  <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 16px; margin-bottom:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <strong style="font-size:12px; color:#334155;">Multiple Loans / Requests Batch Actions:</strong>
+    <input type="text" name="batch_notes" placeholder="Batch decision remarks" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; min-width:220px;">
+    <button class="button button-primary button-small" type="submit" name="batch_action" value="Approve">Batch Approve Selected</button>
+    <button class="button button-quiet button-small" type="submit" name="batch_action" value="Pending">Batch Set Pending</button>
+    <button class="button button-quiet button-small" type="submit" name="batch_action" value="Reject" style="color:#b91c1c;">Batch Reject Selected</button>
+    <button class="button button-quiet button-small" type="submit" name="batch_action" value="follow_xai" style="color:#059669;">Batch Follow Standalone XAI</button>
+    <button class="button button-quiet button-small" type="submit" name="batch_action" value="Delete" style="color:#991b1b; border-color:#fca5a5;" onclick="return confirm('Delete selected applications? They will be removed from Fog and notify each applicant.');">Batch Delete Selected</button>
+  </div>
+{% endif %}
+
+<div class="transfer-table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        {% if role == "state_officer" %}<th>Select</th>{% endif %}
+        <th>App ID</th>
+        <th>Applicant</th>
+        <th>Category &amp; Purpose</th>
+        <th>Status &amp; Stage</th>
+        <th>XAI Avg &amp; Standalone</th>
+        <th>XAI PDF</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for app in applications %}
+        <tr>
+          {% if role == "state_officer" %}
+            <td><input type="checkbox" name="app_ids" value="{{ app.application_id }}"></td>
+          {% endif %}
+          <td><strong>{{ app.application_id }}</strong></td>
+          <td>
+            <strong>{{ app.applicant_name }}</strong><br>
+            <small>{{ app.citizen_dossier.district|default:"-" }} &bull; Aadhaar: {{ app.citizen_dossier.aadhaar_number|default:"-" }}</small>
+          </td>
+          <td>
+            <strong>{{ app.application_category }}</strong><br>
+            <small>{{ app.scheme_or_purpose }} (INR {{ app.requested_amount_inr }})</small>
+            {% if app.xai_classification %}
+              <br><small style="color:#4338ca; font-weight:600;">{{ app.xai_classification.case_id }}: {{ app.xai_classification.class_label }} ({{ app.xai_classification.expected_xai_decision }})</small>
+            {% endif %}
+          </td>
+          <td>
+            <span class="status-pill {% if app.deleted_by_cloud %}status-failed{% elif 'Approved' in app.status %}status-confirmed{% elif 'Rejected' in app.status %}status-failed{% else %}status-pending{% endif %}">
+              {{ app.status }}
+            </span><br>
+            <small>{% if app.deleted_by_cloud %}The application has been deleted by Cloud{% else %}{{ app.stage }}{% endif %}</small>
+          </td>
+          <td>
+            {% if app.deleted_by_cloud %}
+              <small style="color:#b91c1c;">Deleted by Cloud</small>
+            {% elif app.fog_approved and app.latest_report %}
+              <strong style="font-size:13px; color:#059669;">{{ app.latest_report.average_score }} / 100</strong><br>
+              <small>XAI: <strong>{{ app.latest_report.standalone_xai_decision }}</strong> &bull; Rev #{{ app.latest_report.revision }}</small>
+            {% else %}
+              <small>Pending Fog Approval</small>
+            {% endif %}
+          </td>
+          <td>
+            {% if app.deleted_by_cloud %}
+              <small style="color:#b91c1c;">Deleted</small>
+            {% elif app.loan_decision_report %}
+              <a href="{% url 'download-report-pdf' app.application_id app.loan_decision_report.revision %}" style="font-weight:600; color:{% if app.loan_decision_report.kind == 'loan_approved' %}#059669{% else %}#dc2626{% endif %};">
+                {{ app.loan_decision_report.title }} &darr;
+              </a>
+            {% elif app.fog_approved %}
+              <small>Awaiting Cloud Loan Decision</small>
+            {% else %}
+              <small>Awaiting Fog</small>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <a class="button button-primary button-small" href="{% url 'application-detail' app.application_id %}">
+                {% if app.deleted_by_cloud %}View Notice{% elif role == "district_officer" %}Verify &amp; Run XAI{% elif role == "state_officer" %}XAI &amp; Decide{% else %}View / Edit{% endif %} &rarr;
+              </a>
+              {% if role == "state_officer" and not app.deleted_by_cloud %}
+                <button
+                  class="button button-quiet button-small"
+                  type="submit"
+                  formmethod="post"
+                  formaction="{% url 'cloud-delete-application' app.application_id %}"
+                  style="color:#b91c1c; border-color:#fca5a5;"
+                  onclick="return confirm('Delete application {{ app.application_id }}? It will be removed from Fog and notify the applicant.');"
+                >
+                  Delete
+                </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="{% if role == 'state_officer' %}8{% else %}7{% endif %}" class="table-empty">
+            No matching applications found.
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if role == "state_officer" %}</form>{% endif %}
+
+{% if role == "state_officer" %}
+  <div class="section-row section-row-spaced">
+    <div>
+      <span class="eyebrow">Security Protocol Performance</span>
+      <h2>ChaCha20 vs. Trivium Stream Cipher PQC Benchmark</h2>
+    </div>
+    <a class="text-link" href="{% url 'benchmarks' %}">Open Full Benchmark Suite &rarr;</a>
+  </div>
+  {% if latest_benchmark %}
+    <div class="benchmark-summary">
+      <div class="benchmark-protocol">
+        <span class="eyebrow">Payload Tested</span>
+        <strong>{{ latest_benchmark.payload_bytes }} bytes</strong>
+        <small>{{ latest_benchmark.run_at|slice:":19" }}</small>
+      </div>
+      {% for row in latest_benchmark.results %}
+        <div>
+          <span class="eyebrow">{{ row.algorithm }}</span>
+          <strong>{{ row.encryption_ms }} ms enc &bull; {{ row.throughput_mbps }} MB/s</strong>
+          <small>Dec: {{ row.decryption_ms }} ms &bull; Mem: {{ row.memory_kb }} KB &bull; CPU: {{ row.cpu_percent }}%</small>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-card">
+      <strong>No benchmark executed yet.</strong>
+      <span>Run a comparative benchmark measuring Existing (ChaCha20) vs Proposed (Trivium PQC).</span>
+      <a href="{% url 'benchmark-run' %}">Launch Benchmark &rarr;</a>
+    </div>
+  {% endif %}
+{% endif %}
+
+{% if role != "public" %}
+<div class="section-row section-row-spaced">
+  <div>
+    <span class="eyebrow">Immutable Audit Trail</span>
+    <h2>{% if role == "district_officer" %}All Edge Layer Pinata &amp; Blockchain Transactions{% else %}All Fog Layer Pinata &amp; Blockchain Transactions{% endif %}</h2>
+  </div>
+  <a class="text-link" href="{% url 'transactions' %}">View All Transactions &rarr;</a>
+</div>
+
+<div class="receipt-list">
+  {% for record in transactions %}
+    <article class="receipt-row">
+      <span class="receipt-mark {% if record.status == 'Confirmed' %}mark-ok{% else %}mark-error{% endif %}">
+        {% if record.status == "Confirmed" %}&#10003;{% else %}!{% endif %}
+      </span>
+      <div class="receipt-main">
+        <strong>{{ record.operation|cut:"-"|title }}</strong>
+        <small>By {{ record.actor_name }} ({{ record.role }}) &bull; {{ record.created_at|slice:":19" }}</small>
+      </div>
+      <div class="receipt-cid">
+        {% if record.pinata_cid %}
+          <code>{{ record.pinata_cid|slice:":16" }}...</code>
+        {% else %}
+          <span>No CID</span>
+        {% endif %}
+      </div>
+      <span class="status-pill {% if record.status == 'Confirmed' %}status-confirmed{% else %}status-failed{% endif %}">{{ record.status }}</span>
+      <a class="receipt-open" href="{% url 'record-detail' record.record_id %}">&rarr;</a>
+    </article>
+  {% empty %}
+    <div class="empty-inline">No Pinata IPFS or Blockchain transactions recorded yet.</div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

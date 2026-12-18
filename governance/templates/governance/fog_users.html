@@ -1,0 +1,43 @@
+{% extends "governance/base.html" %}
+{% block title %}Edge User Approvals &bull; Fog Layer{% endblock %}
+{% block eyebrow_title %}District Officer (Fog Layer) &bull; Approve or Remove Edge Users{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Fog Layer Role Governance</span>
+    <h1>Edge User (Public) Role Management</h1>
+    <p>District Officers approve newly registered Public (Edge) user accounts or remove unauthorized Edge accounts.</p>
+  </div>
+  <div class="heading-chip"><strong>{{ profiles|length }} Public Users</strong></div>
+</section>
+
+<div class="team-list">
+  {% for profile in profiles %}
+    <article class="team-row">
+      <div class="avatar">{{ profile.user.first_name|default:profile.user.username|slice:":1"|upper }}</div>
+      <div class="team-person">
+        <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+        <small>{{ profile.user.email }} &bull; {{ profile.organization|default:"Citizen" }}</small>
+      </div>
+      <span class="role-chip">{{ profile.get_role_display }}</span>
+      {% if profile.approved %}
+        <span class="status-pill status-confirmed">Approved</span>
+      {% else %}
+        <span class="status-pill status-pending">Pending Fog Approval</span>
+        <form method="post" action="{% url 'fog-manage-user' profile.id 'approve' %}">
+          {% csrf_token %}
+          <button class="button button-primary button-small" type="submit">Approve Edge User</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{% url 'fog-manage-user' profile.id 'remove' %}">
+        {% csrf_token %}
+        <button class="button button-quiet button-small" type="submit" style="color:#b91c1c;">Remove</button>
+      </form>
+    </article>
+  {% empty %}
+    <div class="empty-card"><strong>No Edge (Public) users registered yet.</strong></div>
+  {% endfor %}
+</div>
+{% endblock %}

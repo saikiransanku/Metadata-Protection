@@ -1,0 +1,54 @@
+{% extends "governance/base.html" %}
+{% block title %}Sign In &bull; CivicTrust XAI Governance{% endblock %}
+{% block public_content %}
+<main class="auth-layout">
+  <section class="auth-intro">
+    <a class="brand brand-dark" href="{% url 'login' %}">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </span>
+      <span><strong>CivicTrust XAI</strong><small>Public &bull; District &bull; State</small></span>
+    </a>
+    <div class="auth-copy">
+      <span class="eyebrow">Trivium PQC + OpenRouter XAI + Pinata Blockchain</span>
+      <h1>Transparent Citizen Verification &amp; Approval</h1>
+      <p>Citizens submit verified identity, asset, education, family, medical, and voter records; District departments generate OpenRouter XAI PDF reports; State Officers approve via transparent score margins.</p>
+      <div class="role-flow">
+        <span>Edge: Public</span>
+        <i>&rarr;</i>
+        <span>Fog: District Officer</span>
+        <i>&rarr;</i>
+        <span>Cloud: State Officer</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-form-wrap">
+      <span class="eyebrow">Authenticated Gateway</span>
+      <h2>Sign in to CivicTrust XAI</h2>
+      <p class="muted">Enter your credentials to access your Edge, Fog, or Cloud governance workspace.</p>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="form-error">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <label class="field">
+          <span>Email or Username</span>
+          {{ form.username }}
+        </label>
+        <label class="field">
+          <span>Password</span>
+          {{ form.password }}
+        </label>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="button button-primary button-wide" type="submit">Sign in &rarr;</button>
+      </form>
+      <p class="auth-foot">New user? <a href="{% url 'signup' %}">Register as Public, District Officer, or State Officer</a></p>
+    </div>
+  </section>
+</main>
+{% endblock %}

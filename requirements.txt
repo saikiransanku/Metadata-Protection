@@ -1,0 +1,8 @@
+Django>=4.2,<5.3
+whitenoise>=6.0
+tinydb>=4.8
+cryptography>=42.0
+requests>=2.31
+pqcrypto>=0.3.4
+fpdf2>=2.7
+pypdf>=4.0

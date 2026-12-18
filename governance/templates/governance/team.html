@@ -1,0 +1,73 @@
+{% extends "governance/base.html" %}
+{% block title %}Fog Role Management &bull; Cloud Layer{% endblock %}
+{% block eyebrow_title %}State Officer (Cloud Layer) &bull; Approve or Remove Fog Users{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Cloud Access Control</span>
+    <h1>Fog User (District Officer) Role Management</h1>
+    <p>State Officers approve or remove Fog Layer (District Officer) accounts. Edge (Public) users are managed by District Officers.</p>
+  </div>
+  <div class="heading-chip"><strong>{{ fog_profiles|length }} Fog Officers</strong></div>
+</section>
+
+<h3 style="margin:0 0 10px; font-size:15px;">District Officers (Fog Layer - Managed by Cloud)</h3>
+<div class="team-list" style="margin-bottom:28px;">
+  {% for profile in fog_profiles %}
+    <article class="team-row">
+      <div class="avatar">{{ profile.user.first_name|default:profile.user.username|slice:":1"|upper }}</div>
+      <div class="team-person">
+        <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+        <small>{{ profile.user.email }} &bull; {{ profile.organization|default:"District Office" }}</small>
+      </div>
+      <span class="role-chip">{{ profile.get_role_display }}</span>
+      {% if profile.approved %}
+        <span class="status-pill status-confirmed">Approved</span>
+      {% else %}
+        <span class="status-pill status-pending">Pending Cloud Approval</span>
+        <form method="post" action="{% url 'cloud-manage-user' profile.id 'approve' %}">
+          {% csrf_token %}
+          <button class="button button-primary button-small" type="submit">Approve Fog User</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{% url 'cloud-manage-user' profile.id 'remove' %}">
+        {% csrf_token %}
+        <button class="button button-quiet button-small" type="submit" style="color:#b91c1c;">Remove</button>
+      </form>
+    </article>
+  {% empty %}
+    <div class="empty-card"><strong>No District Officer (Fog) accounts registered yet.</strong></div>
+  {% endfor %}
+</div>
+
+<h3 style="margin:0 0 10px; font-size:15px;">Other Governance Accounts (State Officers &amp; Citizens)</h3>
+<div class="team-list">
+  {% for profile in other_profiles %}
+    <article class="team-row">
+      <div class="avatar">{{ profile.user.first_name|default:profile.user.username|slice:":1"|upper }}</div>
+      <div class="team-person">
+        <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+        <small>{{ profile.user.email }} &bull; {{ profile.organization|default:"-" }}</small>
+      </div>
+      <span class="role-chip">{{ profile.get_role_display }}</span>
+      {% if profile.approved %}
+        <span class="status-pill status-confirmed">Approved</span>
+      {% else %}
+        <span class="status-pill status-pending">Pending</span>
+        <form method="post" action="{% url 'cloud-manage-user' profile.id 'approve' %}">
+          {% csrf_token %}
+          <button class="button button-primary button-small" type="submit">Approve</button>
+        </form>
+      {% endif %}
+      {% if profile.user_id != request.user.pk %}
+        <form method="post" action="{% url 'cloud-manage-user' profile.id 'remove' %}">
+          {% csrf_token %}
+          <button class="button button-quiet button-small" type="submit" style="color:#b91c1c;">Remove</button>
+        </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+</div>
+{% endblock %}

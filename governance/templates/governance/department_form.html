@@ -1,0 +1,34 @@
+{% extends "governance/base.html" %}
+{% block title %}{{ dept.name }} &bull; Edge Submission{% endblock %}
+{% block eyebrow_title %}Public (Edge Layer) &bull; {{ dept.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'citizen-dossier' %}">&larr; Back to All Departments</a>
+
+<section class="operation-heading">
+  <div>
+    <span class="eyebrow">Edge Layer &bull; Per-Department Submission</span>
+    <h1>{{ dept.name }}</h1>
+    <p>{{ dept.scope }} Once approved by the District Officer (Fog), this unlocks: <strong>{{ dept.unlocks }}</strong>.</p>
+  </div>
+  <div class="operation-stamp">STATUS<br><strong>{{ dept_entry.status|default:"Not Submitted" }}</strong></div>
+</section>
+
+<section class="form-card">
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;">
+      {% for field in form %}
+        <label class="field" {% if field.field.widget.attrs.rows %}style="grid-column:1 / -1;"{% endif %}>
+          <span>{{ field.label }}{% if field.field.required %}<i>*</i>{% endif %}</span>
+          {{ field }}
+          {% if field.help_text %}<small class="field-hint">{{ field.help_text }}</small>{% endif %}
+          {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+      {% endfor %}
+    </div>
+    <div style="margin-top:16px;">
+      <button class="button button-primary" type="submit">Encrypt (Trivium PQC) &amp; Submit to District Officer &rarr;</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

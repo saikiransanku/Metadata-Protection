@@ -1,0 +1,485 @@
+{% extends "governance/base.html" %}
+{% block title %}{{ app.application_id }} &bull; CivicTrust XAI{% endblock %}
+{% block eyebrow_title %}Application {{ app.application_id }} &bull; {{ app.application_category }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Applications Dashboard</a>
+
+<!-- Header -->
+<section class="operation-heading" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:20px 24px;">
+  <div>
+    <span class="eyebrow">{{ app.application_category }} &bull; {{ app.stage }}</span>
+    <h1 style="margin:4px 0 6px;">{{ app.application_id }} &bull; {{ app.scheme_or_purpose }}</h1>
+    <p>
+      Applicant: <strong>{{ app.applicant_name }}</strong> &bull;
+      Requested Amount: <strong>INR {{ app.requested_amount_inr }}</strong> &bull;
+      Status: <strong>{{ app.status }}</strong>
+    </p>
+  </div>
+  <div style="text-align:right; display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+    <span class="status-pill {% if 'Approved' in app.status %}status-confirmed{% elif 'Rejected' in app.status %}status-failed{% else %}status-pending{% endif %}" style="font-size:11px; padding:6px 14px;">
+      {{ app.status }}
+    </span>
+    {% if loan_decision_report %}
+      <a class="button button-primary button-small" style="background:{% if loan_decision_report.kind == 'loan_approved' %}#059669{% else %}#dc2626{% endif %};" href="{% url 'download-report-pdf' app.application_id loan_decision_report.revision %}">
+        Download {{ loan_decision_report.title }} (Rev #{{ loan_decision_report.revision }}) &darr;
+      </a>
+    {% endif %}
+    {% if citizen_cp and citizen_cp.report_visible and citizen_cp.latest_report %}
+      <a class="button button-quiet button-small" href="{% url 'download-citizen-report-pdf' citizen_cp.user_id citizen_cp.latest_report.revision %}">
+        Edge-User Overall PDF &darr;
+      </a>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Cloud Deletion Notice Banner -->
+{% if app.deleted_by_cloud %}
+<section style="background:#fef2f2; border:1.5px solid #ef4444; border-radius:14px; padding:18px 22px; margin-bottom:22px;">
+  <strong style="color:#b91c1c; font-size:15px; display:block; margin-bottom:6px;">
+    The application has been deleted by Cloud.
+  </strong>
+  <div style="font-size:12px; color:#7f1d1d;">
+    Deleted By: <strong>{{ app.deleted_by_name|default:"State Officer (Cloud)" }}</strong> &bull;
+    Deleted At: <strong>{{ app.deleted_at|slice:":19" }}</strong>
+    {% if app.delete_reason %} &bull; Reason: <strong>{{ app.delete_reason }}</strong>{% endif %}
+  </div>
+  <div style="font-size:12px; color:#991b1b; margin-top:6px;">
+    This application has been removed from Fog (District Officer) verification queues.
+  </div>
+</section>
+{% endif %}
+
+<!-- Blockchain & Pinata Proof Banner (Hidden at Edge) -->
+{% if app.chain_tx_hash and role != "public" %}
+<section style="background:#faf5ff; border:1.5px solid #c084fc; border-radius:14px; padding:16px 20px; margin-bottom:22px;">
+  <strong style="color:#6b21a8; font-size:13px; display:block; margin-bottom:6px;">
+    State Officer Decision Anchored on Pinata IPFS &amp; Blockchain
+    ({% if app.followed_xai %}Followed Standalone XAI Decision{% else %}State Officer Updated Decision{% endif %})
+  </strong>
+  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; font-size:11px;">
+    <div><strong>Decision:</strong> {{ app.cloud_decision }}</div>
+    <div><strong>Pinata CID:</strong> <code>{{ app.pinata_cid }}</code></div>
+    <div><strong>Blockchain Tx (#{{ app.block_number }}):</strong> <code>{{ app.chain_tx_hash|slice:":24" }}...</code></div>
+  </div>
+  {% if app.cloud_notes %}
+    <div style="margin-top:8px; font-size:12px; color:#4c1d95;"><strong>State Officer Notes:</strong> {{ app.cloud_notes }}</div>
+  {% endif %}
+</section>
+{% elif app.cloud_decision and role == "public" %}
+<section style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:14px; padding:14px 20px; margin-bottom:22px;">
+  <strong style="color:#15803d; font-size:13px;">State Officer Final Decision: {{ app.cloud_decision }} ({{ app.status }})</strong>
+  {% if app.cloud_notes %}
+    <div style="margin-top:4px; font-size:12px; color:#14532d;"><strong>Remarks:</strong> {{ app.cloud_notes }}</div>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Citizen Full Dossier Grid -->
+<section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:20px 24px; margin-bottom:22px;">
+  <span class="eyebrow">Submitted Citizen Dossier (Encrypted via Trivium PQC)</span>
+  <h2 style="margin:4px 0 16px; font-size:17px;">Verified Personal, Asset, Education, Family, Medical &amp; Voter Details</h2>
+  <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; font-size:12px;">
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#0284c7; display:block; margin-bottom:6px;">Identity &amp; Location</strong>
+      <div>Name: <strong>{{ dossier.full_name }}</strong></div>
+      <div>Aadhaar: <strong>{{ dossier.aadhaar_number }}</strong></div>
+      <div>PAN: <strong>{{ dossier.pan_number }}</strong></div>
+      <div>Age / Gender: {{ dossier.age }} yrs / {{ dossier.gender }}</div>
+      <div>Location: {{ dossier.village_address }}, {{ dossier.mandal }}, {{ dossier.district }}</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#059669; display:block; margin-bottom:6px;">Revenue: Land Passbook &amp; Income</strong>
+      <div>Land Passbook: <strong>{{ dossier.land_passbook_no|default:"None" }}</strong> (Survey: {{ dossier.survey_number|default:"-" }})</div>
+      <div>Land Extent: {{ dossier.land_extent_acres }} Acres ({{ dossier.land_type }})</div>
+      <div>Annual Income: <strong>INR {{ dossier.annual_income_inr }}</strong></div>
+      <div>Source: {{ dossier.income_source }} ({{ dossier.bpl_card_status }})</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#d97706; display:block; margin-bottom:6px;">Transport: Vehicles</strong>
+      <div>Vehicle Count: <strong>{{ dossier.vehicle_count }}</strong></div>
+      <div>Type / Model: {{ dossier.vehicle_type|default:"None" }} / {{ dossier.vehicle_model|default:"-" }}</div>
+      <div>Reg No.: {{ dossier.vehicle_registration_no|default:"-" }}</div>
+      <div>Estimated Value: INR {{ dossier.vehicle_estimated_value_inr|default:0 }}</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#4f46e5; display:block; margin-bottom:6px;">Education &amp; Employment</strong>
+      <div>Qualification: <strong>{{ dossier.highest_qualification }}</strong> ({{ dossier.education_percentage }}%)</div>
+      <div>Institution: {{ dossier.institution_name }} ({{ dossier.graduation_year }})</div>
+      <div>Job Status: <strong>{{ dossier.job_status }}</strong></div>
+      <div>Occupation / Salary: {{ dossier.employer_or_occupation|default:"-" }} (INR {{ dossier.monthly_salary_inr|default:0 }}/mo)</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#0d9488; display:block; margin-bottom:6px;">Family Members &amp; Circle</strong>
+      <div>Family Size: <strong>{{ dossier.family_size }}</strong> (Dependents: {{ dossier.dependents_count }})</div>
+      <div>Members: {{ dossier.family_members_details }}</div>
+      <div>Circle: {{ dossier.family_circle_details }}</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+      <strong style="color:#dc2626; display:block; margin-bottom:6px;">Medical &amp; Civic / Voter</strong>
+      <div>Blood Group: {{ dossier.blood_group }} &bull; Expert Certified: <strong>{{ dossier.medical_expert_certified|yesno:"Yes,No" }}</strong></div>
+      <div>Medical Details: {{ dossier.medical_conditions }} (Spend: INR {{ dossier.annual_medical_expenditure_inr }})</div>
+      <div>Voter ID: <strong>{{ dossier.voter_id_number }}</strong> ({{ dossier.constituency }})</div>
+      <div>Elections Voted: <strong>{{ dossier.elections_voted_count }}</strong> (Last: {{ dossier.last_election_year|default:"-" }})</div>
+    </div>
+  </div>
+</section>
+
+<!-- Latest OpenRouter XAI Evaluation & Chart -->
+{% if latest_report %}
+<section style="background:#ffffff; border:1.5px solid #86efac; border-radius:14px; padding:20px 24px; margin-bottom:22px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <div>
+      <span class="eyebrow" style="color:#059669;">Fog Layer OpenRouter XAI Evaluation &bull; Revision #{{ latest_report.revision }}</span>
+      <h2 style="margin:4px 0 0; font-size:18px;">Average Score: {{ latest_report.average_score }} / 100 &bull; Standalone XAI Verdict: {{ latest_report.standalone_xai_decision }} ({{ latest_report.standalone_xai_confidence }}%)</h2>
+      <small style="color:#64748b;">Engine: {{ latest_report.engine_used }}{% if role != "public" and latest_report.pdf_cid %} &bull; PDF CID: <code>{{ latest_report.pdf_cid }}</code>{% endif %}</small>
+    </div>
+    {% if loan_decision_report %}
+      <a class="button button-primary button-small" href="{% url 'download-report-pdf' app.application_id loan_decision_report.revision %}">
+        Download {{ loan_decision_report.title }} &darr;
+      </a>
+    {% endif %}
+  </div>
+
+  <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px; border-radius:10px; font-size:12px; color:#14532d; margin-bottom:14px;">
+    <div><strong>Standalone XAI Rationale (Independent of State Ranges):</strong> {{ latest_report.standalone_xai_rationale }}</div>
+    <div style="margin-top:6px;"><strong>Overall Summary:</strong> {{ latest_report.overall_xai_summary }}</div>
+  </div>
+
+  <div style="height:220px; margin-bottom:16px;"><canvas id="deptScoresChart"></canvas></div>
+
+  <div class="transfer-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Department Score Dimension</th>
+          <th>Score / 100</th>
+          <th>XAI Explainability &amp; Relevance Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in score_rows %}
+          <tr>
+            <td><strong>{{ row.label }}</strong><br><small>{{ row.desc }}</small></td>
+            <td><strong style="font-size:14px; color:#059669;">{{ row.score }} / 100</strong></td>
+            <td>{{ row.explanation }}</td>
+          </tr>
+        {% endfor %}
+        <tr style="background:#eef2ff;">
+          <td><strong>OVERALL AVERAGE SCORE</strong></td>
+          <td><strong style="font-size:15px; color:#4338ca;">{{ latest_report.average_score }} / 100</strong></td>
+          <td>Detailed XAI evaluation encrypted &amp; sent to Public and State Officer.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if app.reports|length > 1 %}
+    <div style="margin-top:12px; font-size:11px; color:#475569;">
+      <strong>Report Revisions:</strong>
+      {% for rep in app.reports %}
+        <a href="{% url 'download-report-pdf' app.application_id rep.revision %}" style="margin-right:10px; color:#4f46e5; text-decoration:underline;">
+          Rev #{{ rep.revision }} (Avg: {{ rep.average_score }})
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const el = document.getElementById("deptScoresChart");
+  if (!el) return;
+  new Chart(el.getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: [{% for row in score_rows %}"{{ row.label|escapejs }}",{% endfor %}],
+      datasets: [{
+        label: "Department Score (/100)",
+        data: [{% for row in score_rows %}{{ row.score }},{% endfor %}],
+        backgroundColor: "rgba(16, 185, 129, 0.78)",
+        borderColor: "#059669",
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+  });
+});
+</script>
+{% endif %}
+
+<!-- Two-Tier Edge Edit Requests Section (Approved by BOTH Fog & Cloud) -->
+{% if edits %}
+<section style="background:#ffffff; border:1.5px solid #fcd34d; border-radius:14px; padding:18px 22px; margin-bottom:22px;">
+  <span class="eyebrow" style="color:#b45309;">Two-Tier Edit Requests (Requires Fog + Cloud Approval)</span>
+  <h3 style="margin:4px 0 12px; font-size:16px;">Citizen Edit Requests ({{ edits|length }})</h3>
+  <div style="display:grid; gap:10px;">
+    {% for edit in edits %}
+      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>{{ edit.edit_id }} &bull; {{ edit.department_name }}</strong>
+          <span class="status-pill {% if 'Approved by Fog & Cloud' in edit.status %}status-confirmed{% elif 'Rejected' in edit.status %}status-failed{% else %}status-pending{% endif %}">
+            {{ edit.status }}
+          </span>
+        </div>
+        <div style="margin-top:4px; color:#475569;">Reason: {{ edit.reason }}</div>
+        <div style="margin-top:4px; color:#64748b; font-size:11px;">Updated Fields: <code>{{ edit.updated_fields }}</code></div>
+        {% if edit.fog_reviewer %}<div style="font-size:11px; color:#059669; margin-top:3px;">Fog Reviewed by {{ edit.fog_reviewer }}: {{ edit.fog_notes }}</div>{% endif %}
+        {% if edit.cloud_reviewer %}<div style="font-size:11px; color:#7c3aed; margin-top:3px;">Cloud Reviewed by {{ edit.cloud_reviewer }}: {{ edit.cloud_notes }}</div>{% endif %}
+
+        {% if role == "district_officer" and edit.status == "Pending Fog Edit Approval" %}
+          <form method="post" action="{% url 'fog-review-edit' edit.edit_id %}" style="display:flex; gap:8px; margin-top:8px;">
+            {% csrf_token %}
+            <input type="text" name="notes" placeholder="Fog remarks" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+            <button class="button button-primary button-small" type="submit" name="decision" value="Approve">Fog Approve &amp; Send to Cloud</button>
+            <button class="button button-quiet button-small" type="submit" name="decision" value="Reject">Fog Reject</button>
+          </form>
+        {% endif %}
+        {% if role == "state_officer" and edit.status == "Pending Cloud Edit Approval" %}
+          <form method="post" action="{% url 'cloud-review-edit' edit.edit_id %}" style="display:flex; gap:8px; margin-top:8px;">
+            {% csrf_token %}
+            <input type="text" name="notes" placeholder="Cloud remarks" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px;">
+            <button class="button button-primary button-small" type="submit" name="decision" value="Approve">Cloud Approve &amp; Commit Edit</button>
+            <button class="button button-quiet button-small" type="submit" name="decision" value="Reject">Cloud Reject</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Role 1: Public Edit Request Form (Department-Specific Fields) -->
+{% if role == "public" and update_form %}
+<section class="form-card" style="margin-bottom:22px;">
+  <div class="form-card-head">
+    <span class="form-step">EDIT</span>
+    <div>
+      <h2>Submit Edge Edit Request (Requires Both Fog &amp; Cloud Approval)</h2>
+      <p>Select a department to edit its specific fields. Both District Officer (Fog) and State Officer (Cloud) must approve before changes take effect for PDF regeneration.</p>
+    </div>
+  </div>
+  <form method="post" class="form-stack" id="edgeEditForm">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="submit_update">
+    <div style="display:grid; grid-template-columns:1fr; gap:12px;">
+      <label class="field">
+        <span>{{ update_form.department_key.label }}<i>*</i></span>
+        {{ update_form.department_key }}
+      </label>
+      <label class="field">
+        <span>{{ update_form.reason.label }}<i>*</i></span>
+        {{ update_form.reason }}
+        {% for err in update_form.reason.errors %}<small class="field-error">{{ err }}</small>{% endfor %}
+      </label>
+    </div>
+
+    {% for item in dept_edit_forms %}
+      <div class="dept-edit-group" data-dept-key="{{ item.key }}" style="display:{% if item.key == selected_edit_dept %}grid{% else %}none{% endif %}; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+        <div style="grid-column:1 / -1; font-size:12px; font-weight:700; color:#0284c7;">
+          {{ item.name }} &mdash; Editable Fields
+        </div>
+        {% for field in item.form %}
+          <label class="field" {% if field.field.widget.attrs.rows %}style="grid-column:1 / -1;"{% endif %}>
+            <span>{{ field.label }}</span>
+            {{ field }}
+            {% for err in field.errors %}<small class="field-error">{{ err }}</small>{% endfor %}
+          </label>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <div>
+      <button class="button button-primary" type="submit">Submit Department Edit Request to Fog &amp; Cloud &rarr;</button>
+    </div>
+  </form>
+</section>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const selectEl = document.querySelector("#edgeEditForm select[name='department_key']");
+  const groups = document.querySelectorAll(".dept-edit-group");
+  if (!selectEl || !groups.length) return;
+  function syncDeptGroup() {
+    const chosen = selectEl.value;
+    groups.forEach(function(g) {
+      const active = g.getAttribute("data-dept-key") === chosen;
+      g.style.display = active ? "grid" : "none";
+      g.querySelectorAll("input, select, textarea").forEach(function(inp) {
+        inp.disabled = !active;
+      });
+    });
+  }
+  selectEl.addEventListener("change", syncDeptGroup);
+  syncDeptGroup();
+});
+</script>
+{% endif %}
+
+<!-- Role 2: District Officer Multi-Department XAI Verification -->
+{% if role == "district_officer" and verify_form %}
+<section class="form-card" style="margin-bottom:22px;">
+  <div class="form-card-head">
+    <span class="form-step">XAI</span>
+    <div>
+      <h2>District Multi-Department Verification &amp; OpenRouter XAI Evaluation</h2>
+      <p>Verify all 6 departments and run OpenRouter XAI to compute standalone XAI recommendation, scores, and forward the encrypted evaluation to State Officer (Cloud).</p>
+    </div>
+  </div>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="verify_xai">
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;">
+      {% for field in verify_form %}
+        <label class="field">
+          <span>{{ field.label }}</span>
+          {{ field }}
+        </label>
+      {% endfor %}
+    </div>
+    <button class="button button-primary" type="submit">Run OpenRouter XAI &amp; Forward to Cloud &rarr;</button>
+  </form>
+</section>
+{% endif %}
+
+<!-- Role 3: State Officer — Standalone XAI Decision vs State Ranges (Follow or Update) -->
+{% if role == "state_officer" and latest_report %}
+<section class="form-card" style="margin-bottom:22px;">
+  <div class="form-card-head">
+    <span class="form-step">CLD</span>
+    <div>
+      <h2>Cloud Evaluation: Standalone XAI Decision vs. State Officer Score Ranges</h2>
+      <p>Inspect XAI's independent decision (based solely on user details &amp; request) alongside State Officer Approve / Pending / Reject ranges, then either Follow XAI or Update Decision.</p>
+    </div>
+  </div>
+
+  {% if cloud_preview %}
+    {% if cloud_preview.classified_test_case or app.xai_classification %}
+      {% with tc=cloud_preview.classified_test_case|default:app.xai_classification %}
+        <div style="background:#eef2ff; border:1.5px solid #818cf8; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+          <span class="eyebrow" style="color:#4338ca;">XAI Test Case Classification &amp; Loan Type Alignment</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:4px;">
+            <strong style="font-size:15px; color:#1e1b4b;">
+              {{ tc.case_id }} &bull; {{ tc.class_label }} ({{ tc.match_confidence }}% Match)
+            </strong>
+            <span class="status-pill {% if tc.expected_xai_decision == 'Approve' %}status-confirmed{% elif tc.expected_xai_decision == 'Reject' %}status-failed{% else %}status-pending{% endif %}">
+              Classified Verdict: {{ tc.expected_xai_decision }}
+            </span>
+          </div>
+          <div style="font-size:12px; color:#312e81; margin-top:6px;">
+            <strong>Loan Type Applied:</strong> {{ tc.loan_type_applied }}
+            &bull; <strong>Criteria:</strong> {{ tc.criteria_summary }}
+          </div>
+          <div style="font-size:12px; color:#3730a3; margin-top:4px;">
+            <strong>XAI Verification:</strong> {{ tc.xai_verification_note }}
+          </div>
+        </div>
+      {% endwith %}
+    {% endif %}
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px;">
+      <!-- Standalone XAI Panel -->
+      <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:16px;">
+        <span class="eyebrow" style="color:#15803d;">1. Standalone XAI Decision (Irrespective of State Ranges)</span>
+        <h3 style="margin:6px 0; font-size:18px; color:#0f172a;">
+          Verdict: {{ cloud_preview.standalone_xai_decision }} ({{ cloud_preview.standalone_xai_confidence }}% Confidence)
+        </h3>
+        <p style="font-size:12px; color:#14532d; margin:0 0 12px;">{{ cloud_preview.standalone_xai_rationale }}</p>
+        <form method="post" style="display:flex; gap:8px; align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="follow_xai">
+          <input type="text" name="follow_notes" placeholder="Optional remarks" style="padding:7px 10px; border:1px solid #86efac; border-radius:8px; font-size:12px; flex:1;">
+          <button class="button button-primary button-small" type="submit">Follow XAI Decision ({{ cloud_preview.standalone_xai_decision }}) &rarr;</button>
+        </form>
+      </div>
+
+      <!-- State Officer Margin Panel -->
+      <div style="background:#faf5ff; border:1.5px solid #d8b4fe; border-radius:12px; padding:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="eyebrow" style="color:#7c3aed;">2. State Officer Margin Range Evaluation</span>
+          <a class="text-link" href="{% url 'state-margins' %}">Edit Ranges &rarr;</a>
+        </div>
+        <h3 style="margin:6px 0; font-size:18px; color:#0f172a;">Margin Verdict: {{ cloud_preview.margin_based_decision }}</h3>
+        <p style="font-size:12px; color:#4c1d95; margin:0 0 10px;"><strong>Policy Rule:</strong> {{ cloud_preview.matched_rule }}</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="run_cloud_xai">
+          <button class="button button-quiet button-small" type="submit">Refresh Margin Check</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="transfer-table-wrap" style="margin-bottom:18px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Citizen Score</th>
+            <th>Approve Range</th>
+            <th>Pending Range</th>
+            <th>Reject Range</th>
+            <th>Range Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chk in cloud_preview.margin_checks %}
+            <tr>
+              <td><strong>{{ chk.department }}</strong></td>
+              <td><strong>{{ chk.score }}</strong></td>
+              <td>{{ chk.approve_range }}</td>
+              <td>{{ chk.pending_range }}</td>
+              <td>{{ chk.reject_range }}</td>
+              <td>
+                <span class="status-pill {% if chk.verdict == 'Approve' %}status-confirmed{% elif chk.verdict == 'Reject' %}status-failed{% else %}status-pending{% endif %}">
+                  {{ chk.verdict }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="state_decide">
+    {% for field in decision_form %}
+      <label class="field">
+        <span>{{ field.label }}{% if field.field.required %}<i>*</i>{% endif %}</span>
+        {{ field }}
+      </label>
+    {% endfor %}
+    <button class="button button-primary" type="submit">Update / Override Decision &amp; Anchor to Blockchain &rarr;</button>
+  </form>
+</section>
+{% endif %}
+
+{% if role == "state_officer" and not app.deleted_by_cloud %}
+<section style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:14px; padding:18px 22px; margin-bottom:22px;">
+  <span class="eyebrow" style="color:#b91c1c;">Cloud Lifecycle Action</span>
+  <h3 style="margin:4px 0 8px; font-size:15px; color:#991b1b;">Delete Application from Cloud &amp; Fog</h3>
+  <p style="font-size:12px; color:#7f1d1d; margin:0 0 12px;">Deleting this application removes it from Fog queues and displays a Cloud deletion notice to the Edge applicant.</p>
+  <form method="post" action="{% url 'cloud-delete-application' app.application_id %}" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;" onsubmit="return confirm('Delete application {{ app.application_id }}? It will be removed from Fog and notify the applicant.');">
+    {% csrf_token %}
+    <input type="text" name="delete_reason" placeholder="Reason for deleting application (optional)" style="padding:8px 12px; border:1px solid #fca5a5; border-radius:8px; font-size:12px; min-width:260px;">
+    <button class="button button-quiet button-small" type="submit" style="color:#b91c1c; border-color:#ef4444;">Delete Application &times;</button>
+  </form>
+</section>
+{% endif %}
+
+<!-- Audit & Update History -->
+<section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:20px 24px;">
+  <span class="eyebrow">Lifecycle Audit Trail</span>
+  <h3 style="margin:4px 0 12px; font-size:16px;">Application &amp; Edit Approval Timeline</h3>
+  <div style="display:grid; gap:10px;">
+    {% for item in app.history %}
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; font-size:12px;">
+        <div style="display:flex; justify-content:space-between;">
+          <strong>{{ item.action }} &bull; {{ item.actor }}</strong>
+          <small style="color:#64748b;">{{ item.timestamp|slice:":19" }}</small>
+        </div>
+        <div style="color:#475569; margin-top:4px;">{{ item.notes }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

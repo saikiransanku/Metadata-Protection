@@ -1,0 +1,244 @@
+{% extends "governance/base.html" %}
+{% block title %}Department &amp; Edit Approvals &bull; Fog Layer{% endblock %}
+{% block eyebrow_title %}District Officer (Fog Layer) &bull; Department &amp; Edit Request Approvals{% endblock %}
+{% block content %}
+{% if selected_citizen %}
+  <a class="back-link" href="{% url 'fog-departments' %}">&larr; All Edge Users (Select Another Citizen)</a>
+{% else %}
+  <a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+{% endif %}
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Fog Layer &bull; Department Verification</span>
+    {% if selected_citizen %}
+      <h1>{{ selected_citizen.citizen_name }} &bull; Department &amp; Edit Requests</h1>
+      <p>Email: <strong>{{ selected_citizen.citizen_email|default:"-" }}</strong> &bull; District: <strong>{{ selected_citizen.district }}</strong> &bull; Pending Requests: <strong>{{ selected_citizen.pending_total }}</strong></p>
+    {% else %}
+      <h1>Citizen Department Submissions &amp; Edit Requests</h1>
+      <p>Select an individual user first (users with pending requests appear first), or filter by All Pending Requests, All Accepted Requests, or Search.</p>
+    {% endif %}
+  </div>
+  <div class="heading-chip">
+    <strong>{{ total_pending_count }} Pending &bull; {{ total_approved_count }} Accepted</strong>
+  </div>
+</section>
+
+<!-- Navigation Tabs & Search Bar -->
+<section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:14px 18px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a class="button button-small {% if not selected_citizen and tab == 'users' %}button-primary{% else %}button-quiet{% endif %}" href="{% url 'fog-departments' %}?tab=users{% if query %}&q={{ query|urlencode }}{% endif %}">
+      1. Select User ({{ total_users_count }})
+    </a>
+    <a class="button button-small {% if not selected_citizen and tab == 'pending' %}button-primary{% else %}button-quiet{% endif %}" href="{% url 'fog-departments' %}?tab=pending{% if query %}&q={{ query|urlencode }}{% endif %}">
+      2. All Pending Requests ({{ total_pending_count }})
+    </a>
+    <a class="button button-small {% if not selected_citizen and tab == 'approved' %}button-primary{% else %}button-quiet{% endif %}" href="{% url 'fog-departments' %}?tab=approved{% if query %}&q={{ query|urlencode }}{% endif %}">
+      3. All Accepted Requests ({{ total_approved_count }})
+    </a>
+  </div>
+  <form method="get" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    {% if not selected_citizen %}
+      <input type="hidden" name="tab" value="{{ tab }}">
+    {% else %}
+      <input type="hidden" name="citizen_id" value="{{ selected_citizen.citizen_id }}">
+    {% endif %}
+    <input type="text" name="q" value="{{ query }}" placeholder="Search citizen, email, dept, edit ID..." style="padding:7px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; min-width:230px;">
+    <button class="button button-primary button-small" type="submit">Search</button>
+    {% if query %}
+      <a class="button button-quiet button-small" href="{% url 'fog-departments' %}{% if selected_citizen %}?citizen_id={{ selected_citizen.citizen_id|urlencode }}{% else %}?tab={{ tab }}{% endif %}">Reset</a>
+    {% endif %}
+  </form>
+</section>
+
+{% if not selected_citizen and tab == "users" %}
+  <!-- STEP 1: Select an Individual User (Pending Requests First) -->
+  <section style="background:#ffffff; border:1.5px solid #c7d2fe; border-radius:14px; padding:18px 22px; margin-bottom:24px;">
+    <span class="eyebrow" style="color:#4338ca;">Select Individual Edge User (Pending Requests Shown First)</span>
+    <h2 style="margin:4px 0 12px; font-size:16px;">Click a Citizen to Review Their Department &amp; Edit Requests</h2>
+    <div class="transfer-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Citizen</th>
+            <th>Pending Requests</th>
+            <th>Department Progress</th>
+            <th>Overall PDF Status</th>
+            <th>Open User Requests</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cs in citizen_summaries %}
+            <tr>
+              <td>
+                <strong><a href="{% url 'fog-departments' %}?citizen_id={{ cs.citizen_id|urlencode }}" style="color:#0f172a; text-decoration:none;">{{ cs.citizen_name }}</a></strong><br>
+                <small>{{ cs.citizen_email }} &bull; {{ cs.district }}</small>
+              </td>
+              <td>
+                {% if cs.pending_total > 0 %}
+                  <span class="status-pill status-pending">{{ cs.pending_total }} Pending ({{ cs.pending_dept_count }} Dept, {{ cs.pending_edit_count }} Edit)</span>
+                {% else %}
+                  <span class="status-pill status-confirmed">0 Pending</span>
+                {% endif %}
+              </td>
+              <td>
+                <strong style="color:{% if cs.all_approved %}#059669{% elif cs.rejected_count %}#dc2626{% else %}#b45309{% endif %};">
+                  {{ cs.approved_count }} / {{ cs.total_depts }} Approved
+                </strong>
+                {% if cs.rejected_count %}
+                  <br><small style="color:#dc2626;">{{ cs.rejected_count }} Rejected</small>
+                {% endif %}
+              </td>
+              <td>
+                {% if cs.report_visible and cs.latest_report %}
+                  <span class="status-pill status-confirmed">Generated (Rev #{{ cs.latest_report.revision }})</span>
+                {% elif cs.any_reviewed %}
+                  <span class="status-pill status-pending">Ready to Generate</span>
+                {% else %}
+                  <span class="status-pill status-pending">Not Generated</span>
+                {% endif %}
+              </td>
+              <td>
+                <a class="button button-primary button-small" href="{% url 'fog-departments' %}?citizen_id={{ cs.citizen_id|urlencode }}">
+                  Review User Requests &rarr;
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="table-empty">No matching citizen submissions found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% else %}
+  <!-- Pending Edit Requests (Either Selected User or All Pending Tab) -->
+  {% if pending_edits and tab != "approved" %}
+  <section style="background:#fffbeb; border:1.5px solid #f59e0b; border-radius:14px; padding:18px 22px; margin-bottom:24px;">
+    <span class="eyebrow" style="color:#b45309;">Two-Tier Edit Workflow &bull; Step 1 (Fog Approval)</span>
+    <h2 style="margin:4px 0 12px; font-size:16px; color:#0f172a;">Pending Edge Edit Requests ({{ pending_edits|length }})</h2>
+    <div style="display:grid; gap:10px;">
+      {% for edit in pending_edits %}
+        <div style="background:#ffffff; border:1px solid #fde68a; border-radius:10px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+            <div style="font-size:12px;">
+              <strong>{{ edit.edit_id }} &bull; App: {{ edit.application_id }} &bull; {{ edit.applicant_name }}</strong>
+              <div style="color:#475569; margin-top:3px;">Department: <strong>{{ edit.department_name }}</strong> &bull; Reason: {{ edit.reason }}</div>
+              <div style="color:#64748b; font-size:11px; margin-top:3px;">Changes: <code>{{ edit.updated_fields }}</code></div>
+            </div>
+            <form method="post" action="{% url 'fog-review-edit' edit.edit_id %}" style="display:flex; gap:8px; align-items:center;">
+              {% csrf_token %}
+              <input type="hidden" name="next_url" value="{{ request.get_full_path }}">
+              <input type="text" name="notes" placeholder="Fog review remarks" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:11px;">
+              <button class="button button-primary button-small" type="submit" name="decision" value="Approve">Approve &amp; Send to Cloud</button>
+              <button class="button button-quiet button-small" type="submit" name="decision" value="Reject">Reject</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Selected User Overall PDF Panel -->
+  {% if selected_citizen %}
+  <section style="background:#ffffff; border:1.5px solid #86efac; border-radius:14px; padding:18px 22px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+      <span class="eyebrow" style="color:#059669;">Selected Citizen Progress &amp; Overall Dossier PDF</span>
+      <h2 style="margin:4px 0 4px; font-size:16px;">{{ selected_citizen.approved_count }} / {{ selected_citizen.total_depts }} Departments Approved{% if selected_citizen.rejected_count %} &bull; <span style="color:#dc2626;">{{ selected_citizen.rejected_count }} Rejected</span>{% endif %}</h2>
+      {% if selected_citizen.report_visible and selected_citizen.latest_report %}
+        <small style="color:#059669;">Overall PDF Generated (Rev #{{ selected_citizen.latest_report.revision }} &bull; Avg Score: {{ selected_citizen.latest_report.average_score }}/100)</small>
+      {% else %}
+        <small style="color:#64748b;">Approve or Reject at least one department to generate the Overall Edge-User PDF.</small>
+      {% endif %}
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      {% if selected_citizen.any_reviewed %}
+        <form method="post" action="{% url 'fog-generate-citizen-pdf' selected_citizen.citizen_id %}">
+          {% csrf_token %}
+          <input type="hidden" name="next_url" value="{{ request.get_full_path }}">
+          <button class="button button-primary button-small" type="submit">
+            {% if selected_citizen.report_visible %}Regenerate Overall PDF{% else %}Generate Overall PDF{% endif %}
+          </button>
+        </form>
+      {% endif %}
+      {% if selected_citizen.report_visible and selected_citizen.latest_report %}
+        <a class="button button-quiet button-small" href="{% url 'download-citizen-report-pdf' selected_citizen.citizen_id selected_citizen.latest_report.revision %}">Download Overall PDF &darr;</a>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Accepted Edit Requests (For Accepted Tab or Selected Citizen) -->
+  {% if approved_edits and tab == "approved" or approved_edits and selected_citizen %}
+  <section style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:14px; padding:16px 20px; margin-bottom:22px;">
+    <span class="eyebrow" style="color:#15803d;">Accepted / Fog-Approved Edit Requests ({{ approved_edits|length }})</span>
+    <div style="display:grid; gap:8px; margin-top:8px;">
+      {% for edit in approved_edits %}
+        <div style="background:#ffffff; border:1px solid #bbf7d0; border-radius:10px; padding:10px 14px; font-size:12px;">
+          <strong>{{ edit.edit_id }} &bull; App: {{ edit.application_id }} &bull; {{ edit.applicant_name }}</strong>
+          &mdash; <span class="status-pill status-confirmed">{{ edit.status }}</span>
+          <div style="color:#475569; margin-top:2px;">{{ edit.department_name }} &bull; Reason: {{ edit.reason }} &bull; Remarks: {{ edit.fog_notes|default:"-" }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Department Submissions Table -->
+  <div class="transfer-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Citizen</th>
+          <th>Department</th>
+          <th>Submitted Details</th>
+          <th>Status &amp; Department PDF</th>
+          <th>Fog Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in submissions %}
+          <tr>
+            <td>
+              <strong>{{ item.citizen_name }}</strong><br>
+              <small>{{ item.citizen_email }}</small>
+            </td>
+            <td><strong>{{ item.dept_name }}</strong></td>
+            <td style="max-width:340px;">
+              <div style="font-size:11px; color:#334155; display:flex; flex-wrap:wrap; gap:6px;">
+                {% for k, v in item.data.items %}
+                  <span style="background:#f1f5f9; padding:2px 6px; border-radius:4px;"><strong>{{ k }}:</strong> {{ v }}</span>
+                {% endfor %}
+              </div>
+            </td>
+            <td>
+              <span class="status-pill {% if item.status == 'Approved' %}status-confirmed{% elif item.status == 'Rejected' %}status-failed{% else %}status-pending{% endif %}">
+                {{ item.status }}
+              </span>
+              {% if item.latest_report %}
+                <div style="margin-top:6px;">
+                  <a href="{% url 'download-department-report-pdf' item.citizen_id item.dept_key item.latest_report.revision %}" style="font-size:11px; font-weight:600;">
+                    Department PDF (Rev #{{ item.latest_report.revision }}) &darr;
+                  </a>
+                </div>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="{% url 'fog-review-department' item.citizen_id item.dept_key %}" style="display:flex; gap:6px; align-items:center;">
+                {% csrf_token %}
+                <input type="hidden" name="next_url" value="{{ request.get_full_path }}">
+                <input type="text" name="notes" value="{{ item.notes }}" placeholder="Reason / Notes" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; width:150px;">
+                <button class="button button-primary button-small" type="submit" name="decision" value="Approve">Approve</button>
+                <button class="button button-quiet button-small" type="submit" name="decision" value="Reject">Reject</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="table-empty">No matching department submissions found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

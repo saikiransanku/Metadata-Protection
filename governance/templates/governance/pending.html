@@ -1,0 +1,20 @@
+{% extends "governance/base.html" %}
+{% block title %}Account Pending &bull; CivicTrust XAI{% endblock %}
+{% block content %}
+<section class="pending-card">
+  <span class="eyebrow">Role Authorization Required</span>
+  <h1>Governance Role Pending Approval</h1>
+  <p>
+    {% if pending_role == "public" %}
+      Your Edge Layer (Public) account is awaiting approval by a District Officer (Fog Layer).
+    {% elif pending_role == "district_officer" %}
+      Your Fog Layer (District Officer) account is awaiting approval by a State Officer (Cloud Layer).
+    {% else %}
+      Your governance account is awaiting administrator approval before workspace features are unlocked.
+    {% endif %}
+  </p>
+  <div class="pending-actions">
+    <a class="button button-primary" href="{% url 'dashboard' %}">Refresh Status &rarr;</a>
+  </div>
+</section>
+{% endblock %}

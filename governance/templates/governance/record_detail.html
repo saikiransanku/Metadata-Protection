@@ -1,0 +1,31 @@
+{% extends "governance/base.html" %}
+{% block title %}Audit Record &bull; CivicTrust XAI{% endblock %}
+{% block eyebrow_title %}Cryptographic Record Details{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'transactions' %}">&larr; Back to Pinata &amp; Blockchain Ledger</a>
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">{{ record.role|upper }} &bull; {{ record.created_at|slice:":19" }}</span>
+    <h1>{{ record.operation|cut:"-"|title }}</h1>
+    <p>Record ID: <code>{{ record.record_id }}</code> &bull; Security: <strong>{{ record.security_protocol }}</strong></p>
+  </div>
+  <span class="status-pill status-confirmed">{{ record.status }}</span>
+</section>
+
+<section class="detail-card">
+  <div class="detail-row"><span>SHA-256 Digest</span><code>{{ record.payload_digest }}</code></div>
+  <div class="detail-row"><span>Pinata IPFS CID</span><code>{{ record.pinata_cid }}</code></div>
+  <div class="detail-row"><span>Blockchain Status</span><strong>{{ record.chain_status|title }} (Block #{{ record.block_number }})</strong></div>
+  <div class="detail-row"><span>Transaction Hash</span><code>{{ record.chain_tx_hash }}</code></div>
+  <div class="detail-divider"></div>
+  <span class="eyebrow">Decrypted Payload (Authorized Session)</span>
+  <pre class="payload-view">{{ payload|pprint }}</pre>
+  {% if record.file_cid %}
+    <div class="detail-actions">
+      <a class="button button-quiet" href="{% url 'download-file' record.record_id 'encrypted' %}">Download Encrypted (.bin)</a>
+      <a class="button button-primary" href="{% url 'download-file' record.record_id 'decrypted' %}">Decrypt &amp; Download File</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

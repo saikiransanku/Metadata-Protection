@@ -1,0 +1,67 @@
+{% extends "governance/base.html" %}
+{% block title %}Apply for Eligible Loans &amp; Schemes &bull; Edge Layer{% endblock %}
+{% block eyebrow_title %}Public (Edge Layer) &bull; Department-Gated Loan &amp; Scheme Submission{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="operation-heading">
+  <div>
+    <span class="eyebrow">Edge Layer &bull; Fog-Approved Eligibility</span>
+    <h1>Apply for Eligible Loans, Schemes, Funds or Contracts</h1>
+    <p>Only categories whose required District Officer (Fog) departments are <strong>Approved</strong> are eligible for submission.</p>
+  </div>
+  <div class="operation-stamp">ELIGIBLE<br><strong>{{ eligibility.eligible_categories|length }} Categories</strong></div>
+</section>
+
+<div class="work-grid">
+  <section class="form-card">
+    {% if has_eligible %}
+      <div class="form-card-head">
+        <span class="form-step">01</span>
+        <div>
+          <h2>Submit Eligible Application</h2>
+          <p>Select from your Fog-approved loan/scheme categories below.</p>
+        </div>
+      </div>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+        {% for field in form %}
+          <label class="field">
+            <span>{{ field.label }}{% if field.field.required %}<i>*</i>{% endif %}</span>
+            {{ field }}
+            {% if field.help_text %}<small class="field-hint">{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </label>
+        {% endfor %}
+        <button class="button button-primary" type="submit">Submit Application to District Officer &rarr;</button>
+      </form>
+    {% else %}
+      <div class="empty-card">
+        <strong>No Eligible Loan or Scheme Categories Yet</strong>
+        <span>Submit your department details and wait for District Officer (Fog) approval. For example, Health &amp; Medical approval unlocks Medical Loan.</span>
+        <a href="{% url 'citizen-dossier' %}">Go to Department Submissions &rarr;</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <aside class="process-card">
+    <span class="eyebrow">Loan &amp; Scheme Eligibility Matrix</span>
+    <div style="margin-top:12px; display:grid; gap:10px; font-size:11px;">
+      {% for item in eligibility.category_eligibility %}
+        <div style="padding:10px; border-radius:10px; border:1px solid {% if item.eligible %}#86efac{% else %}#e2e8f0{% endif %}; background:{% if item.eligible %}#f0fdf4{% else %}#f8fafc{% endif %};">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#0f172a;">{{ item.category }}</strong>
+            <span class="status-pill {% if item.eligible %}status-confirmed{% else %}status-pending{% endif %}">
+              {% if item.eligible %}ELIGIBLE{% else %}LOCKED{% endif %}
+            </span>
+          </div>
+          <small style="display:block; color:#64748b; margin-top:4px;">{{ item.description }}</small>
+          {% if not item.eligible %}
+            <small style="display:block; color:#b45309; margin-top:3px;">Needs Fog approval: {{ item.missing_departments|join:", " }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

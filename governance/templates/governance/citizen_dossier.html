@@ -1,0 +1,67 @@
+{% extends "governance/base.html" %}
+{% block title %}Department Submissions &bull; Edge Layer{% endblock %}
+{% block eyebrow_title %}Public (Edge Layer) &bull; Submit Details Per Department{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="operation-heading">
+  <div>
+    <span class="eyebrow">Edge Layer &bull; Department-Wise Citizen Submission</span>
+    <h1>Enter &amp; Submit Details Per Department</h1>
+    <p>Submit each department's records separately. After the District Officer (Fog Layer) approves a department, the corresponding loans/schemes become eligible for application.</p>
+  </div>
+  <div class="operation-stamp">APPROVED<br><strong>{{ eligibility.approved_count }} / {{ eligibility.total_departments }} Depts</strong></div>
+</section>
+
+<div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-bottom:28px;">
+  {% for dept in departments %}
+    {% with st=eligibility.dept_statuses %}
+      <article style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:15px; color:#0f172a;">{{ forloop.counter }}. {{ dept.name }}</strong>
+            {% for k, info in st.items %}
+              {% if k == dept.key %}
+                <span class="status-pill {% if info.status == 'Approved' %}status-confirmed{% elif info.status == 'Rejected' %}status-failed{% else %}status-pending{% endif %}">
+                  {{ info.status }}
+                </span>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <p style="font-size:12px; color:#64748b; margin:0 0 8px;">{{ dept.scope }}</p>
+          <div style="font-size:11px; color:#4f46e5; font-weight:600;">Unlocks: {{ dept.unlocks }}</div>
+          {% for k, info in st.items %}
+            {% if k == dept.key and info.notes %}
+              <div style="margin-top:8px; font-size:11px; color:#475569; background:#f8fafc; padding:6px 10px; border-radius:8px;">
+                <strong>Fog Remarks:</strong> {{ info.notes }}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <a class="button button-primary button-small" href="{% url 'citizen-department-submit' dept.key %}">
+            Enter / Submit {{ dept.name }} Details &rarr;
+          </a>
+          {% for k, info in st.items %}
+            {% if k == dept.key and info.latest_report %}
+              <a class="button button-quiet button-small" href="{% url 'download-department-report-pdf' eligibility.profile.user_id|default:request.user.pk dept.key info.latest_report.revision %}">
+                Department PDF ({{ info.status }}) &darr;
+              </a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </article>
+    {% endwith %}
+  {% endfor %}
+</div>
+
+<section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:20px 24px;">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <span class="eyebrow">Loan &amp; Scheme Eligibility</span>
+      <h2 style="margin:4px 0 0; font-size:17px;">Ready to Apply for Approved Categories?</h2>
+    </div>
+    <a class="button button-primary" href="{% url 'apply-service' %}">Go to Loan / Scheme Application &rarr;</a>
+  </div>
+</section>
+{% endblock %}

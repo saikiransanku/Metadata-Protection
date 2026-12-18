@@ -1,0 +1,129 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CivicTrust XAI &bull; Public-District-State Governance{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'governance/app.css' %}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  {% if request.user.is_authenticated %}
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'dashboard' %}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </span>
+        <span><strong>CivicTrust XAI</strong><small>Public &bull; District &bull; State</small></span>
+      </a>
+
+      <div class="role-tag">
+        <span class="status-dot"></span>
+        {% if workspace_role == "public" %}
+          <span style="color:#0284c7;">Edge &bull; Public (Citizen)</span>
+        {% elif workspace_role == "district_officer" %}
+          <span style="color:#059669;">Fog &bull; District Officer</span>
+        {% elif workspace_role == "state_officer" %}
+          <span style="color:#7c3aed;">Cloud &bull; State Officer</span>
+        {% else %}
+          {{ workspace_role_label|default:"Pending Access" }}
+        {% endif %}
+      </div>
+
+      <nav class="side-nav" aria-label="Main navigation">
+        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+          <span>&#9635;</span> Overview &amp; Applications
+        </a>
+        {% if workspace_role == "public" %}
+          <a href="{% url 'citizen-dossier' %}" class="{% if request.resolver_match.url_name == 'citizen-dossier' or request.resolver_match.url_name == 'citizen-department-submit' %}active{% endif %}">
+            <span>&#9998;</span> Department Submissions
+          </a>
+          <a href="{% url 'apply-service' %}" class="{% if request.resolver_match.url_name == 'apply-service' %}active{% endif %}">
+            <span>&#10148;</span> Apply (Eligible Loans)
+          </a>
+        {% endif %}
+        {% if workspace_role == "district_officer" %}
+          <a href="{% url 'fog-departments' %}" class="{% if request.resolver_match.url_name == 'fog-departments' %}active{% endif %}">
+            <span>&#9745;</span> Dept &amp; Edit Approvals
+          </a>
+          <a href="{% url 'fog-users' %}" class="{% if request.resolver_match.url_name == 'fog-users' %}active{% endif %}">
+            <span>&#9787;</span> Edge User Approvals
+          </a>
+        {% endif %}
+        {% if workspace_role == "state_officer" %}
+          <a href="{% url 'state-margins' %}" class="{% if request.resolver_match.url_name == 'state-margins' %}active{% endif %}">
+            <span>&#9881;</span> Score Ranges &amp; Rules
+          </a>
+          <a href="{% url 'benchmarks' %}" class="{% if request.resolver_match.url_name == 'benchmarks' or request.resolver_match.url_name == 'benchmark-run' %}active{% endif %}">
+            <span>&#9636;</span> Protocol Benchmarks
+          </a>
+          <a href="{% url 'team' %}" class="{% if request.resolver_match.url_name == 'team' %}active{% endif %}">
+            <span>&#9787;</span> Fog Role Management
+          </a>
+        {% endif %}
+        <a href="{% url 'files' %}" class="{% if request.resolver_match.url_name == 'files' %}active{% endif %}">
+          <span>&#9776;</span> XAI PDF Reports
+        </a>
+        {% if workspace_role != "public" %}
+          <a href="{% url 'transactions' %}" class="{% if request.resolver_match.url_name == 'transactions' or request.resolver_match.url_name == 'record-detail' %}active{% endif %}">
+            <span>&#9733;</span> Pinata &amp; Blockchain Ledger
+          </a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-user">
+          <span class="avatar">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span>
+          <span class="user-copy">
+            <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+            <small>{{ request.user.email }}</small>
+          </span>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="logout-button" type="submit">Sign out &rarr;</button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">Public &bull; District &bull; State XAI Governance</span>
+          <strong>{% block eyebrow_title %}Department Verification, OpenRouter XAI &amp; Policy Ranges{% endblock %}</strong>
+        </div>
+        <div class="topbar-status">
+          <span class="status-dot"></span>
+          <span>Security: <strong>Trivium Stream Cipher PQC</strong> &bull; Storage: <strong>Pinata IPFS</strong> &bull; XAI: <strong>OpenRouter</strong></span>
+        </div>
+      </header>
+
+      <div class="content-area">
+        {% if messages %}
+          <div class="flash-stack" aria-live="polite">
+            {% for message in messages %}
+              <div class="flash {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  {% else %}
+    {% if messages %}
+      <div class="public-flashes">
+        {% for message in messages %}
+          <div class="flash {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block public_content %}{% endblock %}
+  {% endif %}
+</body>
+</html>

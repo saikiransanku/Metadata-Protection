@@ -1,0 +1,47 @@
+{% extends "governance/base.html" %}
+{% block title %}Benchmark History &bull; CivicTrust XAI{% endblock %}
+{% block eyebrow_title %}State Officer (Cloud) &bull; Security Protocol Benchmarks{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Cryptographic Performance Comparisons</span>
+    <h1>ChaCha20 vs. Trivium PQC Benchmark History</h1>
+    <p>Historical comparison runs across Encryption Time, Decryption Time, Memory Usage, Throughput, and CPU Utilization.</p>
+  </div>
+  <a class="button button-primary" href="{% url 'benchmark-run' %}">Execute New Benchmark &rarr;</a>
+</section>
+
+{% for run in runs %}
+  <section class="benchmark-run">
+    <div class="benchmark-run-head">
+      <div>
+        <span class="eyebrow">{{ run.run_at|slice:":19" }}</span>
+        <h2>Payload: {{ run.payload_bytes }} bytes</h2>
+      </div>
+      <span class="status-pill status-confirmed">Verified</span>
+    </div>
+    <div class="metric-results">
+      {% for row in run.results %}
+        <article class="result-metric-card">
+          <strong>{{ row.algorithm }}</strong>
+          <div class="metric-rows">
+            <div><span>Encryption</span><strong>{{ row.encryption_ms }} ms</strong></div>
+            <div><span>Decryption</span><strong>{{ row.decryption_ms }} ms</strong></div>
+            <div><span>Memory</span><strong>{{ row.memory_kb }} KB</strong></div>
+            <div><span>Throughput</span><strong>{{ row.throughput_mbps }} MB/s</strong></div>
+            <div><span>CPU</span><strong>{{ row.cpu_percent }}%</strong></div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% empty %}
+  <div class="empty-card">
+    <strong>No benchmark runs logged yet.</strong>
+    <span>Run your first ChaCha20 vs. Trivium PQC benchmark comparison.</span>
+    <a href="{% url 'benchmark-run' %}">Launch Benchmark &rarr;</a>
+  </div>
+{% endfor %}
+{% endblock %}

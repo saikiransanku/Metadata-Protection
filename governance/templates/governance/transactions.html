@@ -1,0 +1,46 @@
+{% extends "governance/base.html" %}
+{% block title %}Pinata &amp; Blockchain Ledger &bull; CivicTrust XAI{% endblock %}
+{% block eyebrow_title %}Pinata IPFS &amp; Blockchain Smart Contract Activity{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">Decentralized Audit Trail</span>
+    <h1>{{ scope_label|default:"Pinata IPFS & Blockchain Transactions" }}</h1>
+    <p>
+      {% if role == "district_officer" %}
+        Showing all Edge (Public) Trivium PQC encrypted submissions pinned to Pinata IPFS and anchored on Blockchain.
+      {% else %}
+        Showing all Fog (District Officer) multi-department approvals, edit reviews, and detailed XAI PDF report transactions pinned to Pinata IPFS and anchored on Blockchain.
+      {% endif %}
+    </p>
+  </div>
+  <div class="heading-chip"><strong>{{ records|length }} Records</strong></div>
+</section>
+
+<div class="receipt-list">
+  {% for record in records %}
+    <article class="receipt-row">
+      <span class="receipt-mark {% if record.status == 'Confirmed' %}mark-ok{% else %}mark-error{% endif %}">
+        {% if record.status == "Confirmed" %}&#10003;{% else %}!{% endif %}
+      </span>
+      <div class="receipt-main">
+        <strong>{{ record.operation|cut:"-"|title }}</strong>
+        <small>By {{ record.actor_name }} ({{ record.role }}) &bull; {{ record.created_at|slice:":19" }}</small>
+      </div>
+      <div class="receipt-cid">
+        {% if record.pinata_cid %}
+          <a href="{{ record.gateway_url|default:'#' }}" target="_blank" rel="noreferrer"><code>{{ record.pinata_cid|slice:":16" }}...</code></a>
+        {% else %}
+          <span>No CID</span>
+        {% endif %}
+      </div>
+      <span class="status-pill {% if record.status == 'Confirmed' %}status-confirmed{% else %}status-failed{% endif %}">{{ record.status }}</span>
+      <a class="receipt-open" href="{% url 'record-detail' record.record_id %}">&rarr;</a>
+    </article>
+  {% empty %}
+    <div class="empty-inline">No Pinata IPFS or Blockchain records yet.</div>
+  {% endfor %}
+</div>
+{% endblock %}

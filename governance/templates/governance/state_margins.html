@@ -1,0 +1,164 @@
+{% extends "governance/base.html" %}
+{% block title %}State Officer Score Ranges &amp; Rules &bull; Cloud Layer{% endblock %}
+{% block eyebrow_title %}State Officer (Cloud Layer) &bull; Approve / Pending / Reject Ranges{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+
+<section class="operation-heading">
+  <div>
+    <span class="eyebrow">Cloud Layer &bull; State Officer Policy Ranges</span>
+    <h1>Configure Approve, Pending &amp; Reject Score Ranges</h1>
+    <p>Define explicit Approve, Pending, and Reject score ranges (0-100) for every department and average score, plus conditional rules (e.g., Low Income 0-10 Free Education or Moderate Income 30-50 + Severe Medical).</p>
+  </div>
+  <div class="operation-stamp">POLICY RANGES<br><strong>3-Tier Rules</strong></div>
+</section>
+
+<section class="form-card">
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <label class="field">
+      <span>{{ form.policy_name.label }}</span>
+      {{ form.policy_name }}
+    </label>
+
+    <div class="transfer-table-wrap" style="margin-top:8px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Department / Score Dimension</th>
+            <th style="color:#059669;">Approve Range (Min - Max)</th>
+            <th style="color:#b45309;">Pending Range (Min - Max)</th>
+            <th style="color:#dc2626;">Reject Range (Min - Max)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for prefix, label, a, p, r in margin_prefixes %}
+            <tr>
+              <td><strong>{{ label }}</strong></td>
+              <td>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="number" min="0" max="100" name="{{ prefix }}_approve_min" value="{% for f in form %}{% if f.name == prefix|add:'_approve_min' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #86efac; border-radius:6px;">
+                  <span>to</span>
+                  <input type="number" min="0" max="100" name="{{ prefix }}_approve_max" value="{% for f in form %}{% if f.name == prefix|add:'_approve_max' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #86efac; border-radius:6px;">
+                </div>
+              </td>
+              <td>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="number" min="0" max="100" name="{{ prefix }}_pending_min" value="{% for f in form %}{% if f.name == prefix|add:'_pending_min' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #fde68a; border-radius:6px;">
+                  <span>to</span>
+                  <input type="number" min="0" max="100" name="{{ prefix }}_pending_max" value="{% for f in form %}{% if f.name == prefix|add:'_pending_max' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #fde68a; border-radius:6px;">
+                </div>
+              </td>
+              <td>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="number" min="0" max="100" name="{{ prefix }}_reject_min" value="{% for f in form %}{% if f.name == prefix|add:'_reject_min' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #fca5a5; border-radius:6px;">
+                  <span>to</span>
+                  <input type="number" min="0" max="100" name="{{ prefix }}_reject_max" value="{% for f in form %}{% if f.name == prefix|add:'_reject_max' %}{{ f.value }}{% endif %}{% endfor %}" style="width:70px; padding:6px; border:1px solid #fca5a5; border-radius:6px;">
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; margin-top:16px; background:#f8fafc; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+      <label class="field" style="grid-column:1 / -1;">
+        <span>{{ form.enable_low_income_rule.label }}</span>
+        {{ form.enable_low_income_rule }}
+      </label>
+      <label class="field">
+        <span>{{ form.low_income_max.label }}</span>
+        {{ form.low_income_max }}
+      </label>
+      <div></div>
+      <label class="field" style="grid-column:1 / -1;">
+        <span>{{ form.enable_moderate_income_medical_rule.label }}</span>
+        {{ form.enable_moderate_income_medical_rule }}
+      </label>
+      <label class="field">
+        <span>{{ form.moderate_income_min.label }}</span>
+        {{ form.moderate_income_min }}
+      </label>
+      <label class="field">
+        <span>{{ form.moderate_income_max.label }}</span>
+        {{ form.moderate_income_max }}
+      </label>
+      <label class="field">
+        <span>{{ form.severe_medical_min.label }}</span>
+        {{ form.severe_medical_min }}
+      </label>
+      <label class="field" style="grid-column:1 / -1;">
+        <span>{{ form.notes.label }}</span>
+        {{ form.notes }}
+      </label>
+    </div>
+
+    <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button class="button button-primary" type="submit">Save Approve / Pending / Reject Ranges &rarr;</button>
+    </div>
+  </form>
+  <form method="post" style="margin-top:12px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="apply_xai_defaults">
+    <button class="button button-quiet" type="submit" style="border-color:#059669; color:#059669;">
+      Auto-Configure All Ranges &amp; {{ xai_test_cases|length }} Test Cases with XAI Knowledge &rarr;
+    </button>
+  </form>
+</section>
+
+<!-- 24 Default XAI Knowledge Test Cases -->
+<section class="form-card" style="margin-top:22px;">
+  <div class="form-card-head">
+    <span class="form-step">XAI</span>
+    <div>
+      <h2>Default XAI Knowledge Test Case Classes ({{ xai_test_cases|length }} Cases)</h2>
+      <p>Every incoming Edge loan/scheme request is classified into the closest XAI Test Case &amp; Class below, verified with XAI, and displayed to Cloud with Loan Type &amp; Recommended Verdict.</p>
+    </div>
+  </div>
+  <div class="transfer-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Case ID</th>
+          <th>Class &amp; Scenario</th>
+          <th>Loan Types</th>
+          <th>XAI Criteria &amp; Auto-Ranges</th>
+          <th>XAI Verdict</th>
+          <th>Apply Preset</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tc in xai_test_cases %}
+          <tr>
+            <td><strong>{{ tc.case_id }}</strong></td>
+            <td>
+              <strong>{{ tc.class_label }}</strong><br>
+              <small style="color:#475569;">{{ tc.title }}</small>
+            </td>
+            <td style="font-size:11px;">
+              {% for lt in tc.loan_types %}
+                <span style="display:inline-block; background:#eef2ff; color:#3730a3; padding:2px 6px; border-radius:4px; margin:2px;">{{ lt }}</span>
+              {% endfor %}
+            </td>
+            <td style="font-size:12px; color:#334155;">{{ tc.criteria_summary }}</td>
+            <td>
+              <span class="status-pill {% if tc.expected_decision == 'Approve' %}status-confirmed{% elif tc.expected_decision == 'Reject' %}status-failed{% else %}status-pending{% endif %}">
+                {{ tc.expected_decision }}
+              </span>
+            </td>
+            <td>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="apply_xai_defaults">
+                <input type="hidden" name="case_id" value="{{ tc.case_id }}">
+                <button class="button button-quiet button-small" type="submit">Auto-Set Ranges</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
