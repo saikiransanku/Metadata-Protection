@@ -30,8 +30,8 @@ def _compute_ipfs_cid(data: bytes) -> str:
 
 class PinataService:
     def __init__(self):
-        self.api_key = "eb5fbc29a696911ecfc9"
-        self.api_secret = "c79fe52c50ec1c2b473ea8686dd508c448c0d8efc782bc4f9d2838b49c1b958b"
+        self.api_key = os.environ.get("PINATA_API_KEY", "")
+        self.api_secret = os.environ.get("PINATA_API_SECRET", "")
         self.storage_dir = Path(settings.GOVERNANCE_DATA_DIR) / "pinata_ipfs"
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 

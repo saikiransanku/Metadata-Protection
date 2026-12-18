@@ -2,9 +2,28 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = os.environ.get("SESSION_SECRET", "django-insecure-metadata-governance-sak-2027-vault-key-token")
+
+# Load local developer secrets from an ignored .env file. Production should set
+# these variables in the deployment environment instead.
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _name, _value = _line.split("=", 1)
+            os.environ.setdefault(_name.strip(), _value.strip().strip("\"'"))
+
+SECRET_KEY = os.environ.get("SESSION_SECRET")
+if not SECRET_KEY:
+    if os.environ.get("APP_ENV") == "production":
+        raise RuntimeError("SESSION_SECRET must be set in production.")
+    from django.core.management.utils import get_random_secret_key
+    SECRET_KEY = get_random_secret_key()
+
 DATA_ENCRYPTION_KEY_VERSION = os.environ.get("DATA_ENCRYPTION_KEY_VERSION", "1")
-DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY", "sak-trivium-pqc-enterprise-metadata-key-2027")
+DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY")
+if not DATA_ENCRYPTION_KEY:
+    raise RuntimeError("DATA_ENCRYPTION_KEY must be set in the environment or .env file.")
 
 for _key_name in os.environ:
     if _key_name.startswith("DATA_ENCRYPTION_KEY_V") and _key_name.rsplit("V", 1)[-1].isdigit():

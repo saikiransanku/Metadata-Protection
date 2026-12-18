@@ -62,7 +62,9 @@ The application reads configuration from environment variables:
 | `BLOCKCHAIN_PRIVATE_KEY` | Signing key for optional on-chain writes. |
 | `GOVERNANCE_CONTRACT_ADDRESS` | Contract address; the application has a default address if omitted. |
 
-Set these variables in your shell or deployment environment. If you use a local `.env` file, load it with your environment or deployment tooling; Django does not read `.env` files automatically. Never commit credentials. Keep old encryption keys available as `DATA_ENCRYPTION_KEY_V<number>` until all records using those versions have been migrated. The built-in development defaults are not suitable for production. Review Django's production deployment checklist and the cryptographic implementation before handling real personal or sensitive data.
+Set these variables in your shell or deployment environment. For local development, the project reads them from the root `.env` file; that file is ignored by Git. The local file should define `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `DATA_ENCRYPTION_KEY_VERSION`, `OPENROUTER_API_KEY`, `PINATA_API_KEY`, and `PINATA_API_SECRET` as needed. Never commit credentials. Keep old encryption keys available as `DATA_ENCRYPTION_KEY_V<number>` until all records using those versions have been migrated. Review Django's production deployment checklist and the cryptographic implementation before handling real personal or sensitive data.
+
+The Django account database uses SQLite at `auth.sqlite3` and has no separate database username or password in the code. Account passwords are stored by Django as password hashes.
 
 ## Local data
 

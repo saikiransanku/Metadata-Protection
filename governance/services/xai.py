@@ -5,10 +5,7 @@ import requests
 
 from ..catalog import DEFAULT_STATE_MARGINS, MARGIN_PREFIXES, SCORE_DIMENSIONS, XAI_TEST_CASES
 
-OPENROUTER_API_KEY = os.environ.get(
-    "OPENROUTER_API_KEY",
-    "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",
-)
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_MODELS = ["openrouter/free"]
 
